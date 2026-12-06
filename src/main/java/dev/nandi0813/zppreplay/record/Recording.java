@@ -21,10 +21,12 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.TNTPrimed;
@@ -44,6 +46,8 @@ public final class Recording {
     private static final int EQUIP_CHECK_INTERVAL = 10;
     // shortcut: bot bodies are looked up every 20 ticks, not every tick, because getBotBodies allocates; a late body misses up to 1 s of frames, upgrade if the playtest sees it
     private static final int DISCOVERY_INTERVAL = 20;
+    // shortcut: mobs share one cap across the match; a farm past 64 mobs is not recorded, upgrade if matches need more
+    private static final int MAX_TRACKED_MOBS = 64;
     private static final int SLOTS = 6;
     /** One bit per recorded equipment slot: main hand, off hand, boots, leggings, chestplate, helmet. */
     static final int MAIN_HAND = 1;
@@ -89,6 +93,7 @@ public final class Recording {
     private int lastStamp;
     private int nextDiscovery;
     private int nextEntityId;
+    private int trackedMobs;
     private boolean timed;
     private long equipNanos;
 
@@ -117,7 +122,7 @@ public final class Recording {
         }
     }
 
-    /** An item, thrown potion, projectile, TNT or falling block. */
+    /** An item, thrown potion, projectile, TNT, falling block or mob. */
     private final class Tracked {
         final int id;
         final Entity entity;
@@ -333,9 +338,17 @@ public final class Recording {
 
     public void entitySpawned(Entity entity, int now) throws IOException {
         boolean physical = entity instanceof TNTPrimed || entity instanceof FallingBlock;
-        if (!(entity instanceof EnderCrystal) && !(build && physical)) return;
+        boolean mob = isMob(entity);
+        if (!(entity instanceof EnderCrystal) && !mob && !(build && physical)) return;
         if (!world.equals(entity.getWorld()) || !bounds.contains(entity.getX(), entity.getY(), entity.getZ())) return;
+        if (mob && trackedMobs >= MAX_TRACKED_MOBS) return;
         track(entity, NO_ITEM, now);
+        if (mob) trackedMobs++;
+    }
+
+    /** Living non-player entities such as creepers; armor stands are living too but are not mobs. */
+    private static boolean isMob(Entity entity) {
+        return entity instanceof LivingEntity && !(entity instanceof Player) && !(entity instanceof ArmorStand);
     }
 
     public void potionSplashed(ThrownPotion potion, int now) throws IOException {
@@ -497,6 +510,7 @@ public final class Recording {
                 writer.writeEntityRemove(entry.id);
                 trackedById.remove(entry.entity.getUniqueId());
                 tracked.remove(i);
+                if (isMob(entry.entity)) trackedMobs--;
             } else if (entry.sample()) {
                 stamp(now);
                 writer.writeEntityMove(entry.id, (float) entry.x, (float) entry.y, (float) entry.z, entry.yaw, entry.pitch);

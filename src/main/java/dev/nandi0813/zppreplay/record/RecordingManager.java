@@ -24,10 +24,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.TNTPrimed;
@@ -259,7 +261,8 @@ public final class RecordingManager implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntitySpawn(EntitySpawnEvent event) {
         Entity entity = event.getEntity();
-        if (!(entity instanceof TNTPrimed || entity instanceof FallingBlock || entity instanceof EnderCrystal)) return;
+        if (!(entity instanceof TNTPrimed || entity instanceof FallingBlock || entity instanceof EnderCrystal
+                || entity instanceof LivingEntity && !(entity instanceof Player) && !(entity instanceof ArmorStand))) return;
         for (Recording recording : recordings.values()) {
             guard(recording, () -> recording.entitySpawned(entity, Bukkit.getCurrentTick()));
         }

@@ -29,3 +29,5 @@ minimum corner. Angles are bytes: `(byte) Math.floorMod(Math.round(deg * 256f / 
 | 14 | ROUND | varint round |
 | 15 | ACTOR | varint index, UTF uuid, UTF name, boolean bot, UTF skin value (`""` = none), UTF skin signature |
 | 16 | EQUIP_PATCH | varint actor, byte slot, varint amount, varint damage (0 = no DAMAGE component, else damage + 1). Same item as the slot's previous EQUIP/EQUIP_PATCH; only amount and DAMAGE changed |
+
+ENTITY_* records also carry mobs (position and rotation only, no equipment or animations).

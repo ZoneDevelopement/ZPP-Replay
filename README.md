@@ -2,7 +2,7 @@
 
 ZPP-Replay is a free, open source addon for ZonePractice Pro.
 It records matches and lets players watch them back as client-side replays: player and bot movement, equipment,
-rounds, block changes, combat effects, projectiles and dropped items.
+rounds, block changes, combat effects, projectiles, dropped items and mobs.
 
 Replays are stored as compressed `.zrp` files with an index under `plugins/ZPPReplay/replays/`. The file format is
 described in [docs/FORMAT.md](docs/FORMAT.md).
