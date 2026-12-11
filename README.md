@@ -32,6 +32,8 @@ When at least one match participant has `zppreplay.record`, the match is recorde
 configured limits allow it. Every participant in a recorded match can see it in their replay list; opted-in
 participants also own it for retention purposes. Run `/replay` to open your replay menu and pick an entry.
 
+Matches started unrecorded through the ZonePractice Pro API are not recorded, even when a participant has `zppreplay.record`.
+
 You can also start a replay by its ID with `/replay play <id>`. A viewer must be in the lobby. The replay uses an
 arena leased from ZonePractice Pro, so configure arena copies for the arenas you want to watch. Playback is refused
 when no free arena is available.
