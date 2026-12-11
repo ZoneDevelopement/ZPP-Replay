@@ -11,7 +11,9 @@ described in [docs/FORMAT.md](docs/FORMAT.md).
 
 - Paper 1.21.11 or 26.x, running Java 25.
 - ZonePractice Pro with API level 10 or newer (API 2.11.0+).
-- PacketEvents installed as a separate plugin.
+- PacketEvents installed as a separate plugin (2.15.0 or newer on Paper 26.4).
+
+The plugin sends anonymous usage statistics to [bStats](https://bstats.org/plugin/bukkit/ZPP-Replay/35981). Server owners can turn this off for all plugins in `plugins/bStats/config.yml`.
 
 ## Install
 

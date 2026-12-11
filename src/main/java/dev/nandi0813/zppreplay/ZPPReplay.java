@@ -10,6 +10,7 @@ import dev.nandi0813.zppreplay.record.RecordProfiler;
 import dev.nandi0813.zppreplay.record.RecordingManager;
 import dev.nandi0813.zppreplay.storage.ReplayStore;
 import lombok.Getter;
+import org.bstats.bukkit.Metrics;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -36,6 +37,7 @@ public final class ZPPReplay extends JavaPlugin {
     private ReplayStore store;
     private RecordingManager recordingManager;
     private PlaybackManager playbackManager;
+    private Metrics metrics;
 
     @Override
     public void onEnable() {
@@ -67,10 +69,13 @@ public final class ZPPReplay extends JavaPlugin {
         Objects.requireNonNull(getCommand("replay")).setExecutor(replayCommand);
         Objects.requireNonNull(getCommand("replay")).setTabCompleter(replayCommand);
         getServer().getPluginManager().registerEvents(new ReplayMenu.Clicks(), this);
+        metrics = new Metrics(this, 35981);
     }
 
     @Override
     public void onDisable() {
+        if (metrics != null) metrics.shutdown();
+        metrics = null;
         if (playbackManager != null) playbackManager.closeAll();
         playbackManager = null;
         if (recordingManager != null) recordingManager.discardAll();
