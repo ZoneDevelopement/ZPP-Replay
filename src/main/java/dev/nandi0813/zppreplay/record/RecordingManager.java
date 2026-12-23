@@ -109,7 +109,6 @@ public final class RecordingManager implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMatchStart(MatchStartEvent event) {
-        if (ZPPReplay.runtimeApiVersion() >= 12 && event.getMatch().isUnrecorded()) return;
         Match match = event.getMatch();
         if (!settings.recordingEnabled() || recordings.containsKey(match)) return;
         if (recordings.size() >= settings.maxConcurrent()) return;

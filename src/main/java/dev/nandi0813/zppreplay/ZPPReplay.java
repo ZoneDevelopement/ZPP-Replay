@@ -125,7 +125,7 @@ public final class ZPPReplay extends JavaPlugin {
         }
     }
 
-    public static int runtimeApiVersion() {
+    private static int runtimeApiVersion() {
         try {
             return ZonePracticeApi.class.getField("API_VERSION").getInt(null);
         } catch (ReflectiveOperationException e) {
