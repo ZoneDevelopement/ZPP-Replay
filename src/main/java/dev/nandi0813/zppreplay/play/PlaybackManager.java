@@ -33,6 +33,7 @@ public final class PlaybackManager implements Listener {
 
     public static final String WATCH_PERMISSION = "zppreplay.watch";
     public static final String WATCH_OTHERS_PERMISSION = "zppreplay.watch.others";
+    public static final String VIEW_SAVED_PERMISSION = "zppreplay.viewsavedreplay";
 
     private final ZPPReplay plugin;
     private final ReplaySettings settings;
@@ -79,7 +80,8 @@ public final class PlaybackManager implements Listener {
             return;
         }
         boolean participant = entry.participants().contains(uuid);
-        if (!(participant && viewer.hasPermission(WATCH_PERMISSION)) && !viewer.hasPermission(WATCH_OTHERS_PERMISSION)) {
+        if (!canWatch(store.isRegular(id), store.isSaved(id), participant, viewer.hasPermission(WATCH_PERMISSION),
+                viewer.hasPermission(WATCH_OTHERS_PERMISSION), viewer.hasPermission(VIEW_SAVED_PERMISSION))) {
             messages.send(viewer, "REPLAY.NO-PERMISSION");
             return;
         }
@@ -91,6 +93,12 @@ public final class PlaybackManager implements Listener {
         messages.send(viewer, "REPLAY.LOADING");
         store.read(id).thenApply(PlaybackManager::parse).whenComplete((replay, error) ->
                 plugin.getServer().getScheduler().runTask(plugin, () -> finishLoad(uuid, id, replay, error)));
+    }
+
+    /** The normal rules apply while the normal copy exists; the saved copy only adds access. */
+    static boolean canWatch(boolean regular, boolean saved, boolean participant, boolean watchOwn,
+                            boolean watchOthers, boolean viewSaved) {
+        return regular && (participant && watchOwn || watchOthers) || saved && viewSaved;
     }
 
     /** Ends the viewer's session and says so. Does nothing when the viewer is not watching. */

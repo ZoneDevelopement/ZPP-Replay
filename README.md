@@ -4,8 +4,9 @@ ZPP-Replay is a free, source-available addon for ZonePractice Pro.
 It records matches and lets players watch them back as client-side replays: player and bot movement, equipment,
 rounds, block changes, combat effects, projectiles, dropped items and mobs.
 
-Replays are stored as compressed `.zrp` files with an index under `plugins/ZPPReplay/replays/`. The file format is
-described in [docs/FORMAT.md](docs/FORMAT.md).
+Replays are stored as compressed `.zrp` files with an index under `plugins/ZPPReplay/replays/`. Permanently saved
+replays are copied to `plugins/ZPPReplay/saved-replays/` and are not affected by normal replay retention. The file
+format is described in [docs/FORMAT.md](docs/FORMAT.md).
 
 ## Requirements
 
@@ -30,7 +31,8 @@ Recording is opt-in per participant. `zppreplay.record` defaults to op, so grant
 
 When at least one match participant has `zppreplay.record`, the match is recorded if recording is enabled and the
 configured limits allow it. Every participant in a recorded match can see it in their replay list; opted-in
-participants also own it for retention purposes. Run `/replay` to open your replay menu and pick an entry.
+participants also own it for retention purposes. Run `/replay` to open your replay menu and pick an entry; the
+replay ID is shown in each entry's details.
 
 You can also start a replay by its ID with `/replay play <id>`. A viewer must be in the lobby. The replay uses an
 arena leased from ZonePractice Pro, so configure arena copies for the arenas you want to watch. Playback is refused
@@ -47,6 +49,8 @@ blocks; double-tap sneak or `/replay noclip` to get your controls back) and barr
 | `/replay` or `/replays` | Open your own replay menu | — |
 | `/replay play <id>` | Watch a replay | `zppreplay.watch` for a match participant; `zppreplay.watch.others` for anyone else |
 | `/replay list <player>` | Open a player's replay menu | `zppreplay.watch.others` (default op) |
+| `/replay save <id>` | Copy a replay into permanent storage | `zppreplay.savereplay` (default op) |
+| `/replay saves` | Open the server-wide saved replay menu; shift-right-click an entry twice to delete it | `zppreplay.viewsavedreplay` to view/play; `zppreplay.deletesavedreplay` to delete (both default op) |
 | `/replay leave` | Stop watching and return to your saved location | — |
 
 | Permission | Default | Purpose |
@@ -54,6 +58,9 @@ blocks; double-tap sneak or `/replay noclip` to get your controls back) and barr
 | `zppreplay.record` | op | Marks a player whose matches are recorded and charged to them. |
 | `zppreplay.watch` | true | Watch replays of matches you took part in. |
 | `zppreplay.watch.others` | op | Watch and list replays of any player. |
+| `zppreplay.savereplay` | op | Copy a replay into permanent saved storage. |
+| `zppreplay.deletesavedreplay` | op | Delete a replay from permanent saved storage. |
+| `zppreplay.viewsavedreplay` | op | Browse and play permanently saved replays. While the normal copy still exists, the normal watch permissions also work. |
 | `zppreplay.limit.<n>` | — | Sets a player's retention to `n` replays (1–1000). The highest valid `n` wins; without it `STORAGE.DEFAULT-PER-PLAYER` applies. |
 
 ## Configuration

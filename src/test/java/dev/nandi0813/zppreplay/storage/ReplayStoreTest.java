@@ -73,6 +73,80 @@ class ReplayStoreTest {
     }
 
     @Test
+    void savedCopySurvivesRetentionAndRestart() throws Exception {
+        ReplayStore store = new ReplayStore(dir, logger(new Captured()), RecordProfiler.create(Logger.getAnonymousLogger(), true));
+        String first = store.newId();
+        save(store, first, 1);
+        store.read(first).get();
+        assertTrue(store.savePermanent(first).get());
+
+        String second = store.newId();
+        String third = store.newId();
+        save(store, second, 2);
+        save(store, third, 3);
+        store.read(third).get();
+
+        assertNull(store.forPlayer(OWNER).stream().filter(entry -> entry.id().equals(first)).findFirst().orElse(null));
+        assertEquals(List.of(first), store.savedEntries().stream().map(Entry::id).toList());
+        assertEquals("match-1", ReplayReader.read(store.read(first).get()).header().matchId());
+        assertFalse(Files.exists(dir.resolve("replays/" + first + ".zrp")));
+        assertTrue(Files.exists(dir.resolve("saved-replays/" + first + ".zrp")));
+        store.close();
+
+        ReplayStore reopened = new ReplayStore(dir, logger(new Captured()), RecordProfiler.create(Logger.getAnonymousLogger(), true));
+        assertEquals(List.of(first), reopened.savedEntries().stream().map(Entry::id).toList());
+        assertEquals("match-1", ReplayReader.read(reopened.read(first).get()).header().matchId());
+        reopened.close();
+    }
+
+    @Test
+    void deletingSavedCopyDoesNotDeleteNormalReplayAndPersistsAcrossRestart() throws Exception {
+        ReplayStore store = new ReplayStore(dir, logger(new Captured()), RecordProfiler.create(Logger.getAnonymousLogger(), true));
+        String id = store.newId();
+        save(store, id, 1);
+        store.read(id).get();
+        assertTrue(store.savePermanent(id).get());
+
+        assertTrue(store.deleteSaved(id).get());
+        assertTrue(store.savedEntries().isEmpty());
+        assertNotNull(store.get(id));
+        assertFalse(Files.exists(dir.resolve("saved-replays/" + id + ".zrp")));
+        store.close();
+
+        ReplayStore reopened = new ReplayStore(dir, logger(new Captured()), RecordProfiler.create(Logger.getAnonymousLogger(), true));
+        assertTrue(reopened.savedEntries().isEmpty());
+        assertNotNull(reopened.get(id));
+        reopened.close();
+    }
+
+    @Test
+    void damagedSavedEntryIsSkippedAndTheIndexIsBackedUp() throws Exception {
+        ReplayStore store = new ReplayStore(dir, logger(new Captured()), RecordProfiler.create(Logger.getAnonymousLogger(), true));
+        String first = store.newId();
+        String second = store.newId();
+        save(store, first, 1);
+        save(store, second, 2);
+        assertTrue(store.savePermanent(first).get());
+        assertTrue(store.savePermanent(second).get());
+        store.close();
+        Path index = dir.resolve("saved-replays/index.json");
+        JSONObject json = new JSONObject(Files.readString(index));
+        json.getJSONArray("replays").getJSONObject(0).remove("arena");
+        String damaged = json.toString();
+        Files.writeString(index, damaged);
+
+        ReplayStore reopened = new ReplayStore(dir, logger(new Captured()), RecordProfiler.create(Logger.getAnonymousLogger(), true));
+
+        assertEquals(List.of(second), reopened.savedEntries().stream().map(Entry::id).toList());
+        try (var files = Files.list(dir.resolve("saved-replays"))) {
+            Path backup = files.filter(file -> file.getFileName().toString().startsWith("index.json.damaged-"))
+                    .findFirst().orElseThrow();
+            assertEquals(damaged, Files.readString(backup));
+        }
+        reopened.close();
+    }
+
+    @Test
     void corruptIndexLoadsAsEmptyWithAWarning() throws Exception {
         Files.createDirectories(dir.resolve("replays"));
         Files.writeString(dir.resolve("replays/index.json"), "{not json");

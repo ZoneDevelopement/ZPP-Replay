@@ -1,6 +1,7 @@
 package dev.nandi0813.zppreplay.config;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,8 +30,10 @@ class ResourceYamlTest {
             "REPLAY.NOCLIP-OFF", "REPLAY.NOCLIP-ON", "REPLAY.NOCLIP-SUBTITLE", "REPLAY.NOCLIP-TITLE",
             "REPLAY.MENU-ITEM-FOOTER", "REPLAY.MENU-ITEM-MORE", "REPLAY.MENU-ITEM-PLAYER", "REPLAY.MENU-ITEM-NAME",
             "REPLAY.MENU-NEXT", "REPLAY.MENU-PAGE", "REPLAY.MENU-PREVIOUS", "REPLAY.MENU-TITLE",
-            "REPLAY.NO-ARENA", "REPLAY.NO-PERMISSION", "REPLAY.NO-REPLAYS", "REPLAY.NOT-FOUND", "REPLAY.NOT-WATCHING",
-            "REPLAY.ROUND",
+            "REPLAY.NO-ARENA", "REPLAY.NO-PERMISSION", "REPLAY.NO-REPLAYS", "REPLAY.NO-SAVED-REPLAYS",
+            "REPLAY.NOT-FOUND", "REPLAY.NOT-WATCHING", "REPLAY.ROUND", "REPLAY.SAVED", "REPLAY.SAVED-ALREADY",
+            "REPLAY.SAVED-DELETE-CONFIRM", "REPLAY.SAVED-DELETE-FAILED", "REPLAY.SAVED-DELETE-HINT",
+            "REPLAY.SAVED-DELETE-PROMPT", "REPLAY.SAVED-DELETED", "REPLAY.SAVED-FAILED", "REPLAY.SAVED-MENU-TITLE",
             "REPLAY.STARTED", "REPLAY.USAGE",
     };
 
@@ -49,6 +52,17 @@ class ResourceYamlTest {
         assertTrue(messages.contains("PREFIX"), "PREFIX");
         for (String key : REPLAY_KEYS) {
             assertTrue(messages.contains(key), key);
+        }
+        assertTrue(messages.getStringList("REPLAY.MENU-ITEM-LORE").stream().anyMatch(line -> line.contains("<id>")));
+    }
+
+    @Test
+    void savedReplayPermissionsDefaultToOp() throws Exception {
+        YamlConfiguration plugin = new YamlConfiguration();
+        plugin.loadFromString(read("plugin.yml"));
+
+        for (String permission : List.of("savereplay", "deletesavedreplay", "viewsavedreplay")) {
+            assertEquals("op", plugin.getString("permissions.zppreplay." + permission + ".default"), permission);
         }
     }
 

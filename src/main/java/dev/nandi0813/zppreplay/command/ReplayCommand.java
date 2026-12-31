@@ -17,12 +17,12 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /replay}: the menu of own replays, {@code play <id>}, {@code leave}, {@code list <player>} and
- * {@code noclip}.
+ * {@code /replay}: replay menus and playback commands.
  */
 public final class ReplayCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("play", "leave", "list", "noclip");
+    private static final String SAVE_PERMISSION = "zppreplay.savereplay";
+    private static final List<String> SUBCOMMANDS = List.of("play", "leave", "list", "noclip", "save", "saves");
 
     private final ZPPReplay plugin;
     private final PlaybackManager playback;
@@ -56,6 +56,17 @@ public final class ReplayCommand implements CommandExecutor, TabCompleter {
                 else messages.send(player, "REPLAY.USAGE");
             }
             case "noclip" -> noclip(player);
+            case "save" -> {
+                if (args.length == 2) save(player, args[1]);
+                else messages.send(player, "REPLAY.USAGE");
+            }
+            case "saves" -> {
+                if (!player.hasPermission(PlaybackManager.VIEW_SAVED_PERMISSION)) {
+                    messages.send(player, "REPLAY.NO-PERMISSION");
+                    return true;
+                }
+                open(player, store.savedEntries(), true);
+            }
             default -> messages.send(player, "REPLAY.USAGE");
         }
         return true;
@@ -77,12 +88,45 @@ public final class ReplayCommand implements CommandExecutor, TabCompleter {
         open(player, target == null ? List.of() : store.forPlayer(target.getUniqueId()));
     }
 
-    private void open(Player player, List<ReplayStore.Entry> entries) {
-        if (entries.isEmpty()) {
-            plugin.getMessages().send(player, "REPLAY.NO-REPLAYS");
+    private void save(Player player, String id) {
+        Messages messages = plugin.getMessages();
+        if (!player.hasPermission(SAVE_PERMISSION)) {
+            messages.send(player, "REPLAY.NO-PERMISSION");
             return;
         }
-        new ReplayMenu(plugin, playback, entries).open(player);
+        if (store.get(id) == null) {
+            messages.send(player, "REPLAY.NOT-FOUND");
+            return;
+        }
+        if (store.isSaved(id)) {
+            messages.send(player, "REPLAY.SAVED-ALREADY");
+            return;
+        }
+        store.savePermanent(id).whenComplete((saved, error) -> plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) return;
+            if (error != null) {
+                plugin.getLogger().warning("Could not save replay " + id + ": " + error);
+                messages.send(player, "REPLAY.SAVED-FAILED");
+            } else if (Boolean.TRUE.equals(saved)) {
+                messages.send(player, "REPLAY.SAVED");
+            } else if (store.isSaved(id)) {
+                messages.send(player, "REPLAY.SAVED-ALREADY");
+            } else {
+                messages.send(player, "REPLAY.NOT-FOUND");
+            }
+        }));
+    }
+
+    private void open(Player player, List<ReplayStore.Entry> entries) {
+        open(player, entries, false);
+    }
+
+    private void open(Player player, List<ReplayStore.Entry> entries, boolean savedArchive) {
+        if (entries.isEmpty()) {
+            plugin.getMessages().send(player, savedArchive ? "REPLAY.NO-SAVED-REPLAYS" : "REPLAY.NO-REPLAYS");
+            return;
+        }
+        new ReplayMenu(plugin, playback, store, player, entries, savedArchive).open(player);
     }
 
     @Override
@@ -92,6 +136,9 @@ public final class ReplayCommand implements CommandExecutor, TabCompleter {
         if (args.length != 2) return List.of();
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (sub.equals("play")) {
+            return filter(store.forPlayer(player.getUniqueId()).stream().map(ReplayStore.Entry::id).toList(), args[1]);
+        }
+        if (sub.equals("save") && player.hasPermission(SAVE_PERMISSION)) {
             return filter(store.forPlayer(player.getUniqueId()).stream().map(ReplayStore.Entry::id).toList(), args[1]);
         }
         if (sub.equals("list") && player.hasPermission(PlaybackManager.WATCH_OTHERS_PERMISSION)) {

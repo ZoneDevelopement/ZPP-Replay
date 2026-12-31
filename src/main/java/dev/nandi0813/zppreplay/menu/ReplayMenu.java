@@ -21,6 +21,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
@@ -31,10 +32,11 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 /**
  * Paged list of replays, 28 per page in the inner 7x4 area inside a glass border, with a bottom bar for
- * previous, page and next. Every click is cancelled; a click on a replay starts it.
+ * previous, page and next. Every click is cancelled; saved entries also support confirmed deletion.
  */
 public final class ReplayMenu implements InventoryHolder {
 
+    private static final String DELETE_PERMISSION = "zppreplay.deletesavedreplay";
     private static final int PAGE_SIZE = 28;
     private static final int PREVIOUS_SLOT = 47;
     private static final int PAGE_SLOT = 49;
@@ -45,15 +47,25 @@ public final class ReplayMenu implements InventoryHolder {
 
     private final ZPPReplay plugin;
     private final PlaybackManager playback;
+    private final ReplayStore store;
+    private final Player viewer;
+    private final boolean savedArchive;
     private final List<ReplayStore.Entry> entries;
     private final Inventory inventory;
     private int page;
+    private String pendingDeleteId;
+    private int pendingDeleteSlot = -1;
 
-    public ReplayMenu(ZPPReplay plugin, PlaybackManager playback, List<ReplayStore.Entry> entries) {
+    public ReplayMenu(ZPPReplay plugin, PlaybackManager playback, ReplayStore store, Player viewer,
+                      List<ReplayStore.Entry> entries, boolean savedArchive) {
         this.plugin = plugin;
         this.playback = playback;
-        this.entries = List.copyOf(entries);
-        this.inventory = Bukkit.createInventory(this, 54, plugin.getMessages().get("REPLAY.MENU-TITLE"));
+        this.store = store;
+        this.viewer = viewer;
+        this.savedArchive = savedArchive;
+        this.entries = new ArrayList<>(entries);
+        this.inventory = Bukkit.createInventory(this, 54,
+                plugin.getMessages().get(savedArchive ? "REPLAY.SAVED-MENU-TITLE" : "REPLAY.MENU-TITLE"));
         draw();
     }
 
@@ -91,7 +103,8 @@ public final class ReplayMenu implements InventoryHolder {
         }
         int first = page * PAGE_SIZE;
         for (int i = 0; i < PAGE_SIZE && first + i < entries.size(); i++) {
-            inventory.setItem(slot(i), item(entries.get(first + i)));
+            ReplayStore.Entry entry = entries.get(first + i);
+            inventory.setItem(slot(i), entry.id().equals(pendingDeleteId) ? deleteConfirmation() : item(entry));
         }
         if (page > 0) inventory.setItem(PREVIOUS_SLOT, control(Material.ARROW, "REPLAY.MENU-PREVIOUS"));
         if (first + PAGE_SIZE < entries.size()) inventory.setItem(NEXT_SLOT, control(Material.ARROW, "REPLAY.MENU-NEXT"));
@@ -100,7 +113,30 @@ public final class ReplayMenu implements InventoryHolder {
                 Placeholder.unparsed("pages", String.valueOf(pages(entries.size())))));
     }
 
-    private void click(Player player, int slot) {
+    private void click(Player player, InventoryClickEvent event) {
+        int slot = event.getSlot();
+        int i = index(slot);
+        int idx = i < 0 ? -1 : page * PAGE_SIZE + i;
+        ReplayStore.Entry clicked = idx < 0 || idx >= entries.size() ? null : entries.get(idx);
+        boolean deleteGesture = savedArchive && player.hasPermission(DELETE_PERMISSION)
+                && event.getClick() == ClickType.SHIFT_RIGHT;
+
+        if (pendingDeleteId != null) {
+            if (deleteGesture && slot == pendingDeleteSlot && clicked != null
+                    && pendingDeleteId.equals(clicked.id())) {
+                pendingDeleteId = null;
+                pendingDeleteSlot = -1;
+                draw();
+                deleteSaved(player, clicked.id());
+                return;
+            }
+            boolean cancelled = slot == pendingDeleteSlot;
+            pendingDeleteId = null;
+            pendingDeleteSlot = -1;
+            draw();
+            // Any other click on the confirm item only cancels; it must not start the replay.
+            if (cancelled) return;
+        }
         if (slot == PREVIOUS_SLOT && page > 0) {
             page--;
             draw();
@@ -111,12 +147,38 @@ public final class ReplayMenu implements InventoryHolder {
             draw();
             return;
         }
-        int i = index(slot);
-        if (i < 0) return;
-        int idx = page * PAGE_SIZE + i;
-        if (idx >= entries.size()) return;
+        if (clicked == null) return;
+        if (deleteGesture) {
+            pendingDeleteId = clicked.id();
+            pendingDeleteSlot = slot;
+            draw();
+            plugin.getMessages().send(player, "REPLAY.SAVED-DELETE-PROMPT");
+            return;
+        }
         player.closeInventory();
-        playback.play(player, entries.get(idx).id());
+        playback.play(player, clicked.id());
+    }
+
+    private void deleteSaved(Player player, String id) {
+        store.deleteSaved(id).whenComplete((deleted, error) ->
+                plugin.getServer().getScheduler().runTask(plugin, () -> {
+                    if (!player.isOnline()) return;
+                    if (error != null) {
+                        plugin.getLogger().warning("Could not delete saved replay " + id + ": " + error);
+                        plugin.getMessages().send(player, "REPLAY.SAVED-DELETE-FAILED");
+                        return;
+                    }
+                    if (Boolean.TRUE.equals(deleted)) {
+                        entries.removeIf(entry -> entry.id().equals(id));
+                        pendingDeleteId = null;
+                        pendingDeleteSlot = -1;
+                        page = Math.min(page, pages(entries.size()) - 1);
+                        draw();
+                        plugin.getMessages().send(player, "REPLAY.SAVED-DELETED");
+                    } else {
+                        plugin.getMessages().send(player, "REPLAY.NOT-FOUND");
+                    }
+                }));
     }
 
     private ItemStack item(ReplayStore.Entry entry) {
@@ -137,6 +199,7 @@ public final class ReplayMenu implements InventoryHolder {
                 Placeholder.unparsed("players", String.join(", ", names)),
                 Placeholder.unparsed("type", entry.type()),
                 Placeholder.unparsed("arena", entry.arena()),
+                Placeholder.unparsed("id", entry.id()),
                 Placeholder.unparsed("date", date)));
         for (int i = 0; i < names.size() && i < MAX_PLAYER_LINES; i++) {
             lore.add(messages.get("REPLAY.MENU-ITEM-PLAYER", Placeholder.unparsed("name", names.get(i))));
@@ -146,7 +209,18 @@ public final class ReplayMenu implements InventoryHolder {
                     Placeholder.unparsed("count", String.valueOf(names.size() - MAX_PLAYER_LINES))));
         }
         lore.addAll(messages.getList("REPLAY.MENU-ITEM-FOOTER"));
+        if (savedArchive && viewer.hasPermission(DELETE_PERMISSION)) {
+            lore.add(messages.get("REPLAY.SAVED-DELETE-HINT"));
+        }
         meta.lore(lore.stream().map(ReplayMenu::plain).toList());
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack deleteConfirmation() {
+        ItemStack item = new ItemStack(Material.BARRIER);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(plain(plugin.getMessages().get("REPLAY.SAVED-DELETE-CONFIRM")));
         item.setItemMeta(meta);
         return item;
     }
@@ -182,7 +256,7 @@ public final class ReplayMenu implements InventoryHolder {
             event.setCancelled(true);
             if (!(event.getWhoClicked() instanceof Player player)) return;
             if (event.getClickedInventory() != menu.inventory) return;
-            menu.click(player, event.getSlot());
+            menu.click(player, event);
         }
 
         @EventHandler(priority = EventPriority.HIGHEST)

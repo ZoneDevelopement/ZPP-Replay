@@ -9,7 +9,7 @@ libraries:
   - org.json:json:20260814
 commands:
   replay:
-    description: Watch your recorded matches
+    description: Watch and manage recorded matches
     aliases: [ replays ]
 permissions:
   zppreplay.record:
@@ -20,4 +20,13 @@ permissions:
     default: true
   zppreplay.watch.others:
     description: Watch and list replays of any player
+    default: op
+  zppreplay.savereplay:
+    description: Save replays permanently
+    default: op
+  zppreplay.deletesavedreplay:
+    description: Delete permanently saved replays
+    default: op
+  zppreplay.viewsavedreplay:
+    description: View and play permanently saved replays
     default: op

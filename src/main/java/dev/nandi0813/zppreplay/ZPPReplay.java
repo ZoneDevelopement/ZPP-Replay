@@ -27,7 +27,11 @@ public final class ZPPReplay extends JavaPlugin {
     /** Bump with config.yml VERSION when keys are added; missing keys are copied, existing values kept. */
     private static final int CONFIG_VERSION = 5;
     /** Bump with messages.yml VERSION. */
-    private static final int MESSAGES_VERSION = 9;
+    private static final int MESSAGES_VERSION = 10;
+    private static final String V9_USAGE = "<yellow>/replay [play <id> | leave | list <player> | noclip]";
+    private static final List<String> V9_ITEM_LORE = List.of(
+            "<dark_gray><st>                              </st>", "<gray>Date: <white><date>",
+            "<gray>Duration: <white><duration>", "<gray>Arena: <white><arena>", "", "<gray>Players:");
 
     @Getter
     private static ZPPReplay instance;
@@ -112,6 +116,11 @@ public final class ZPPReplay extends JavaPlugin {
                     "REPLAY.NOCLIP-ON")) {
                 stored.set(key, null);
             }
+        }
+        // v10 added the replay id and the save commands; texts the owner customised are kept
+        if (from < 10) {
+            if (V9_USAGE.equals(stored.getString("REPLAY.USAGE"))) stored.set("REPLAY.USAGE", null);
+            if (V9_ITEM_LORE.equals(stored.getStringList("REPLAY.MENU-ITEM-LORE"))) stored.set("REPLAY.MENU-ITEM-LORE", null);
         }
         try (InputStream resource = getResource("messages.yml")) {
             if (resource != null) {
