@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "dev.nandi0813"
-version = "0.4.2"
+version = "0.5.0"
 
 java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
 
