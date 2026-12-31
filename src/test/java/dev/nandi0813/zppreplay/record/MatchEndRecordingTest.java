@@ -58,6 +58,23 @@ class MatchEndRecordingTest {
         assertEquals(1, replayFiles().size());
     }
 
+    @Test
+    void replayTurnedOffAfterTheStartIsNotSaved() throws Exception {
+        Match match = match("off", MatchType.DUEL, false);
+        withServerTick(42, () -> {
+            ReplayStore store = new ReplayStore(temp, Logger.getAnonymousLogger(), RecordProfiler.create(Logger.getAnonymousLogger(), true));
+            try {
+                RecordingManager manager = manager(store);
+                seed(manager, match);
+                dispatch(manager, new MatchEndEvent(match));
+                assertTrue(recordings(manager).isEmpty());
+            } finally {
+                store.close();
+            }
+        });
+        assertEquals(List.of(), replayFiles());
+    }
+
     private void assertCompletion(org.bukkit.event.Event event, String expectedType) throws Exception {
         Match match = event instanceof MatchEndEvent ? ((MatchEndEvent) event).getMatch() : ((BotMatchEndEvent) event).getMatch();
         withServerTick(42, () -> {
@@ -109,11 +126,16 @@ class MatchEndRecordingTest {
     }
 
     private static Match match(String id, MatchType type) {
+        return match(id, type, true);
+    }
+
+    private static Match match(String id, MatchType type, boolean replayEnabled) {
         World world = proxy(World.class, (method, args) -> defaultValue(method.getReturnType()));
         return proxy(Match.class, (method, args) -> switch (method.getName()) {
             case "getArenaWorld" -> world;
             case "getArenaBounds" -> new BoundingBox(0, 0, 0, 10, 10, 10);
             case "isBuildArena" -> true;
+            case "isReplayEnabled" -> replayEnabled;
             case "getMatchId" -> id;
             case "getLadderName" -> "classic";
             case "getMatchType" -> type;

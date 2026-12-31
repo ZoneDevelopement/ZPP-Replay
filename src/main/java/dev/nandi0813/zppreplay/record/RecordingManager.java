@@ -123,7 +123,7 @@ public final class RecordingManager implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMatchStart(MatchStartEvent event) {
         Match match = event.getMatch();
-        if (!settings.recordingEnabled() || recordings.containsKey(match)) return;
+        if (!settings.recordingEnabled() || recordings.containsKey(match) || !replayEnabled(match)) return;
         if (recordings.size() >= settings.maxConcurrent()) return;
         if (match.getPlayers().size() + match.getBotBodies().size() > settings.maxPlayersPerMatch()) return;
 
@@ -523,11 +523,17 @@ public final class RecordingManager implements Listener {
     }
 
     private void finish(Recording recording, int now) {
+        // An addon that uses startMatch can only turn the replay off after the start event.
+        if (!replayEnabled(recording.match())) return;
         try {
             recording.finish(now, store);
         } catch (IOException | RuntimeException e) {
             plugin.getLogger().warning("Recording of match " + recording.match().getMatchId() + " was not saved: " + e);
         }
+    }
+
+    private static boolean replayEnabled(Match match) {
+        return ZPPReplay.runtimeApiVersion() < 12 || match.isReplayEnabled();
     }
 
     private void guard(Recording recording, IoAction action) {
